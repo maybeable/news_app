@@ -6,5 +6,10 @@ dist/
 wheels/
 *.egg-info
 
+
 # Virtual environments
 .venv
+.venv/
+.env
+__init__.py
+.python-version
