@@ -32,8 +32,23 @@ async def increment_news_views(db: AsyncSession, news_id: int):
     await db.commit()
     return result.rowcount > 0  # 返回受影响的行数，表示浏览量是否增加成功
 
-async def get_news_related(db: AsyncSession, news_id: int, category_id: int):
+async def get_news_related(db: AsyncSession, news_id: int, category_id: int, limit: int=5):
     #查询指定新闻的相关信息
-    stmt = (select(News).where(News.category_id == category_id, News.id != news_id).order_by(News.created_at.desc()).limit(5))
+    stmt = (select(News).where(
+        News.category_id == category_id, 
+        News.id != news_id
+    ).order_by(
+        News.views.desc(),
+        News.publish_time.desc()
+    ).limit(limit))
     result = await db.execute(stmt)
-    return result.scalars().all()
+    related_news = result.scalars().all()
+    return [{"id": news.id,
+            "title": news.title,
+            "description": news.description,
+            "content": news.content,
+            "image": news.image,
+            "author": news.author,
+            "publish_time": news.publish_time,
+            "views": news.views
+    } for news in related_news]

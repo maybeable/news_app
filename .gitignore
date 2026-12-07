@@ -11,5 +11,5 @@ wheels/
 .venv
 .venv/
 .env
-
+!.env.example
 

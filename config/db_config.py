@@ -4,7 +4,7 @@ from config.conf import settings
 
 async_engine = create_async_engine(
     settings.ASYNC_DATABASE_URL,
-    echo=True,
+    echo=settings.SQL_ECHO,
     pool_size=10,
     max_overflow=20
 )
