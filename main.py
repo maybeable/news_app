@@ -2,7 +2,11 @@ from fastapi import FastAPI
 from routers import news, users
 from fastapi.middleware.cors import CORSMiddleware
 
+from utils.exception_handlers import register_exception_handlers
+
 app = FastAPI()
+
+register_exception_handlers(app)  # 注册全局异常处理器
 
 origins = [
     "http://localhost",
@@ -18,6 +22,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/")
+async def root():
+    return {"message": "这是一个新闻网站的后端接口"}
 
 app.include_router(news.router)
 app.include_router(users.router)
