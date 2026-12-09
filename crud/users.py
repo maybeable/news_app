@@ -44,3 +44,15 @@ async def login_user(db: AsyncSession, username: str, password: str):
         return None
     
     return user
+
+async def get_user_token(db: AsyncSession, token: str):
+    query_1 = select(UserToken).where(UserToken.token == token)
+    result = await db.execute(query_1)
+    db_token = result.scalar_one_or_none()
+
+    if not db_token or db_token.expires_at <= datetime.now():
+        return None
+
+    query_2 = select(User).where(User.id == db_token.user_id)
+    result = await db.execute(query_2)
+    return result.scalar_one_or_none()
