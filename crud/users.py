@@ -2,9 +2,10 @@ from datetime import datetime, timedelta
 import uuid
 from models.users import User, UserToken
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from schemas.users import UserRequest
+from sqlalchemy import select, update
+from schemas.users import UserRequest, UserUpdateRequest
 from utils import security
+from fastapi import HTTPException
 
 async def get_user_by_username(db: AsyncSession, username: str):
     stmt = select(User).where(User.username == username)
@@ -56,3 +57,26 @@ async def get_user_token(db: AsyncSession, token: str):
     query_2 = select(User).where(User.id == db_token.user_id)
     result = await db.execute(query_2)
     return result.scalar_one_or_none()
+
+async def update_user_info(db: AsyncSession, username: str, user_info: UserUpdateRequest):
+    query = update(User).where(User.username == username).values(**user_info.model_dump(exclude_unset=True, exclude_none=True))
+    result = await db.execute(query)
+    await db.commit()
+
+    if result.rowcount == 0:
+        return HTTPException(status_code=404, detail="用户不存在")
+    updated_userinfo = await get_user_by_username(db, username)
+    return updated_userinfo
+
+
+async def change_user_password(db: AsyncSession, user: User, username: str, old_password: str, new_password: str):
+    if not security.verify_password(old_password, user.password):
+        return False
+
+    hashed_new_password = security.get_hash_password(new_password)
+    user.password = hashed_new_password
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return True
+            
