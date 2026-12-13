@@ -43,4 +43,4 @@ class UserUpdateRequest(BaseModel):
 
 class UserChangepwdRequest(BaseModel):
     old_password: str = Field(..., alias="oldPassword", description="旧密码")
-    new_password: str = Field(..., alias="newPassword", description="新密码")
+    new_password: str = Field(..., min_length=8, max_length=12, alias="newPassword", description="新密码")
