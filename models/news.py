@@ -1,11 +1,10 @@
 from typing import Optional
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 
-class Base(DeclarativeBase):
-    pass
+from models.base import Base
 
 class Category(Base):
 

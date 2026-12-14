@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from models.news import Base
+from models.base import Base
 
 
 class User(Base):
