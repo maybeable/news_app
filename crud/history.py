@@ -58,13 +58,16 @@ async def get_history_list(db: AsyncSession, user_id: int, page: int = 1, page_s
     # 查询当前用户的浏览历史（关联新闻表取标题和封面），按浏览时间倒序
     offset = (page - 1) * page_size
     stmt = (
-        select(History, News.title, News.image)
-        .join(News, News.id == History.news_id)
-        .where(History.user_id == user_id)
-        .order_by(History.view_time.desc())
-        .offset(offset)
-        .limit(page_size)
+    select(
+        News.id, News.title, News.image, News.author, News.publish_time,
+        History.view_time, History.id
     )
+    .join(News, News.id == History.news_id)
+    .where(History.user_id == user_id)
+    .order_by(History.view_time.desc(), History.id.desc())
+    .offset(offset)
+    .limit(page_size)
+)
     result = await db.execute(stmt)
     rows = result.all()
     return rows, total

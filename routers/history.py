@@ -46,14 +46,18 @@ async def get_history_list(
     # 只查当前登录用户自己的浏览历史，不接受客户端传 userId
     rows, total = await history.get_history_list(db, user.id, page, page_size)
 
-    history_list = [HistoryNewsItemResponse.model_validate({
-        "id": record.id, 
-        "news_id": record.news_id,
-        "title": title,
-        "cover": image, 
-        "view_time": record.view_time
-    }) for record, title, image in rows]
-
+    history_list = [
+    HistoryNewsItemResponse(
+        id=news_id,
+        history_id=history_id,
+        title=title,
+        image=image,
+        author=author,
+        publish_time=publish_time,
+        view_time=view_time,
+    )
+    for news_id, title, image, author, publish_time, view_time, history_id in rows
+]
     has_more = total > page_size * page
-    data = HistoryListResponse(list=history_list, total=total, hasMore=has_more)
+    data = HistoryListResponse(list=history_list, total=total, hasMore=has_more,)
     return success_response(message="获取浏览历史成功", data=data)

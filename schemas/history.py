@@ -16,11 +16,8 @@ class HistoryAddRequest(BaseModel):
 
 class HistoryResponse(BaseModel):
     """浏览记录 - 响应数据"""
-
-    id: int
-    user_id: int = Field(..., serialization_alias="userId", description="用户ID")
     news_id: int = Field(..., serialization_alias="newsId", description="新闻ID")
-    view_time: datetime = Field(..., serialization_alias="createTime", description="浏览时间")
+    view_time: datetime = Field(..., serialization_alias="viewTime", description="浏览时间")
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -29,13 +26,13 @@ class HistoryResponse(BaseModel):
 
 
 class HistoryNewsItemResponse(BaseModel):
-    """浏览历史列表项 - 响应数据"""
-
-    id: int = Field(..., description="浏览记录ID")
-    news_id: int = Field(..., serialization_alias="newsId", description="新闻ID")
-    title: str = Field(..., description="新闻标题")
-    cover: Optional[str] = Field(None, description="新闻封面")
-    view_time: datetime = Field(..., serialization_alias="createTime", description="浏览时间")
+    id: int = Field(..., description="新闻ID")
+    history_id: int = Field(..., serialization_alias="historyId", description="浏览记录ID")
+    title: str
+    image: Optional[str] = None
+    author: Optional[str] = None
+    publish_time: datetime = Field(..., serialization_alias="publishTime")
+    view_time: datetime = Field(..., serialization_alias="viewTime")
 
     model_config = ConfigDict(
         populate_by_name=True,
