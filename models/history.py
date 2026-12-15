@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.base import Base
@@ -11,6 +11,7 @@ class History(Base):
     __tablename__ = "history"
 
     __table_args__ = (
+        UniqueConstraint("user_id", "news_id", name="user_history_news_unique"),
         Index("fk_history_user_idx", "user_id"),
         Index("fk_history_news_idx", "news_id"),
         Index("idx_view_time", "view_time"),

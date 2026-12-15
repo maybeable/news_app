@@ -4,15 +4,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.db_config import get_database
 from crud import history, news
 from models.users import User
-from utils.auth import get_current_user
-from utils.response import success_response
-
 from schemas.history import (
     HistoryAddRequest,
     HistoryListResponse,
     HistoryNewsItemResponse,
-    HistoryResponse
+    HistoryResponse,
 )
+from utils.auth import get_current_user
+from utils.response import success_response
 
 router = APIRouter(prefix="/api/history", tags=["history"])
 
@@ -20,44 +19,45 @@ router = APIRouter(prefix="/api/history", tags=["history"])
 # 添加浏览记录
 @router.post("/add")
 async def add_history(
-    history_data: HistoryAddRequest,
+    data: HistoryAddRequest,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_database)
 ):
-    # 校验新闻是否存在
-    news_detail = await news.get_news_detail(db, history_data.news_id)
-    if not news_detail:
+    # 校验新闻是否存在，避免外键冲突导致 500
+    news_exists = await news.get_news_detail(db, data.news_id)
+    if not news_exists:
         raise HTTPException(status_code=404, detail="新闻不存在")
 
-    # 重复浏览同一新闻时只更新浏览时间，不新增记录
-    record = await history.add_or_update_history(db, user.id, history_data.news_id)
-    data = HistoryResponse.model_validate(record)
-    return success_response(message="添加成功",data=data)
+    new_history = await history.add_history(db, user.id, data.news_id)
+
+    return success_response(message="添加成功", data=HistoryResponse.model_validate(new_history))
 
 
 # 获取浏览历史列表
 @router.get("/list")
 async def get_history_list(
     page: int = Query(1, ge=1, description="页码"),
-    page_size: int = Query(10, ge=1, le=100, alias="pageSize", description="每页数量"),
+    page_size: int = Query(10, ge=1, le=100, alias="pageSize", description="每页条数"),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_database)
 ):
-    # 只查当前登录用户自己的浏览历史，不接受客户端传 userId
     rows, total = await history.get_history_list(db, user.id, page, page_size)
 
     history_list = [
-    HistoryNewsItemResponse(
-        id=news_id,
-        history_id=history_id,
-        title=title,
-        image=image,
-        author=author,
-        publish_time=publish_time,
-        view_time=view_time,
-    )
-    for news_id, title, image, author, publish_time, view_time, history_id in rows
-]
+        HistoryNewsItemResponse(
+            id=news_item.id,
+            title=news_item.title,
+            description=news_item.description,
+            image=news_item.image,
+            author=news_item.author,
+            publish_time=news_item.publish_time,
+            category_id=news_item.category_id,
+            views=news_item.views,
+            view_time=view_time
+        ) for news_item, view_time in rows
+    ]
+
     has_more = total > page_size * page
-    data = HistoryListResponse(list=history_list, total=total, hasMore=has_more,)
-    return success_response(message="获取浏览历史成功", data=data)
+    data = HistoryListResponse(list=history_list, total=total, has_more=has_more)
+
+    return success_response(message="success", data=data)
