@@ -40,6 +40,7 @@ class HistoryNewsItemResponse(BaseModel):
     category_id: int = Field(..., serialization_alias="categoryId", description="分类ID")
     views: int
     view_time: datetime = Field(..., serialization_alias="viewTime", description="浏览时间")
+    history_id: int = Field(..., serialization_alias="historyId", description="历史记录ID（删除单条记录时用）")
 
     model_config = ConfigDict(
         populate_by_name=True,

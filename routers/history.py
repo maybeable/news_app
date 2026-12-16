@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_database
@@ -53,11 +53,36 @@ async def get_history_list(
             publish_time=news_item.publish_time,
             category_id=news_item.category_id,
             views=news_item.views,
-            view_time=view_time
-        ) for news_item, view_time in rows
+            view_time=view_time,
+            history_id=history_id
+        ) for news_item, view_time, history_id in rows
     ]
 
     has_more = total > page_size * page
     data = HistoryListResponse(list=history_list, total=total, has_more=has_more)
 
     return success_response(message="success", data=data)
+
+
+# 删除单条浏览记录
+@router.delete("/delete/{history_id}")
+async def delete_history(
+    history_id: int = Path(..., ge=1, description="历史记录ID"),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_database)
+):
+    deleted = await history.delete_history(db, user.id, history_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="浏览记录不存在")
+
+    return success_response(message="删除成功", data=None)
+
+# 清空浏览记录
+@router.delete("/clear")
+async def clear_history(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_database)
+):
+    await history.clear_history(db, user.id)
+
+    return success_response(message="清空成功", data=None)

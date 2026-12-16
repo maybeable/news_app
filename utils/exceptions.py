@@ -13,7 +13,7 @@ DEBUG_MODE = True  # 教学项目保持开启
 async def http_exception_handler(request: Request, exc: HTTPException):
     """
     处理 HTTPException 异常
-    HTTPException 通常是业务逻辑主动抛出的，data 保持 None
+    HTTPException 通常是业务逻辑主动抛出的,data 保持 None
     """
     return JSONResponse(
         status_code=exc.status_code,
