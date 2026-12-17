@@ -1,11 +1,24 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select, update
 from models.news import Category, News
+from cache.news_cache import get_cached_categories, set_cached_categories
+from fastapi.encoders import jsonable_encoder
 
 async def get_categories(db: AsyncSession, skip: int=0, limit: int=100):
+    cached_categories = await get_cached_categories()
+    if cached_categories:
+        return cached_categories
+    
     stmt = select(Category).offset(skip).limit(limit)
     result = await db.execute(stmt)
-    return result.scalars().all()
+    categories = result.scalars().all()
+
+    if categories:
+        categories = jsonable_encoder(categories)
+        await set_cached_categories(categories)
+
+    return categories
+
 
 async def get_news_list(db: AsyncSession, category_id: int, skip: int=0, limit: int=10):
     #查询指定分类的新闻列表

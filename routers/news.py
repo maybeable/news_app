@@ -1,5 +1,5 @@
 from fastapi import APIRouter,Depends, HTTPException, Query
-from crud import news
+from crud import news_cache
 from sqlalchemy.ext.asyncio import AsyncSession
 from config.db_config import get_database
 
@@ -10,7 +10,7 @@ router = APIRouter(prefix="/api/news", tags=["news"])
 
 @router.get("/categories")
 async def get_categories(skip: int=0, limit: int=100, db: AsyncSession = Depends(get_database)):
-    categories = await news.get_categories(db, skip, limit)
+    categories = await news_cache.get_categories(db, skip, limit)
     return success_response(
         message="success",
         data=[CategoryResponse.model_validate(category) for category in categories]
@@ -24,8 +24,8 @@ async def get_news_list(
     db: AsyncSession = Depends(get_database)
 ):
     offset = (page - 1) * page_size
-    news_list = await news.get_news_list(db, category_id, offset, page_size)
-    news_count = await news.get_news_count(db, category_id)
+    news_list = await news_cache.get_news_list(db, category_id, offset, page_size)
+    news_count = await news_cache.get_news_count(db, category_id)
     news_has_more = (offset + len(news_list)) < news_count
     return success_response(
         message="success",
@@ -41,15 +41,15 @@ async def get_news_detail(
     news_id: int = Query(..., alias="id", description="新闻ID"), 
     db: AsyncSession = Depends(get_database)
 ):
-    news_detail = await news.get_news_detail(db, news_id)
+    news_detail = await news_cache.get_news_detail(db, news_id)
     if not news_detail:
         raise HTTPException(status_code=404, detail="新闻不存在")
     
-    detail_views = await news.increment_news_views(db, news_detail.id)
+    detail_views = await news_cache.increment_news_views(db, news_detail.id)
     if not detail_views:
         raise HTTPException(status_code=404, detail="新闻不存在")
 
-    related_news = await news.get_news_related(db, news_detail.id, news_detail.category_id)
+    related_news = await news_cache.get_news_related(db, news_detail.id, news_detail.category_id)
 
     detail_data = NewsDetailResponse.model_validate(news_detail)
     detail_data.related_news = [RelatedNewsItem.model_validate(item) for item in related_news]

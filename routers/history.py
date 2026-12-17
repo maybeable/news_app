@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_database
-from crud import history, news
+from crud import history, news_cache
 from models.users import User
 from schemas.history import (
     HistoryAddRequest,
@@ -24,7 +24,7 @@ async def add_history(
     db: AsyncSession = Depends(get_database)
 ):
     # 校验新闻是否存在，避免外键冲突导致 500
-    news_exists = await news.get_news_detail(db, data.news_id)
+    news_exists = await news_cache.get_news_detail(db, data.news_id)
     if not news_exists:
         raise HTTPException(status_code=404, detail="新闻不存在")
 
