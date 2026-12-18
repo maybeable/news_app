@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select, update
 from models.news import Category, News
-from cache.news_cache import get_cached_categories, set_cached_categories
+from cache.news_cache import get_cached_categories, set_cached_categories, set_cached_list, get_cached_list
 from fastapi.encoders import jsonable_encoder
 
 async def get_categories(db: AsyncSession, skip: int=0, limit: int=100):
@@ -21,10 +21,21 @@ async def get_categories(db: AsyncSession, skip: int=0, limit: int=100):
 
 
 async def get_news_list(db: AsyncSession, category_id: int, skip: int=0, limit: int=10):
+    page = skip // limit + 1
+    cached_news_list = await get_cached_list(category_id, page, limit)
+    if cached_news_list is not None:
+        return cached_news_list
     #查询指定分类的新闻列表
     stmt = select(News).where(News.category_id == category_id).offset(skip).limit(limit)
     result = await db.execute(stmt)
-    return  result.scalars().all()
+    news_list = result.scalars().all()
+
+    if news_list is not None:
+        news_list = jsonable_encoder(news_list)
+        await set_cached_list(category_id, page, limit, news_list)
+
+    return news_list
+
 
 async def get_news_count(db: AsyncSession, category_id: int):
     #查询指定分类的新闻总数
