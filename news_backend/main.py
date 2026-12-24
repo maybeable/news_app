@@ -1,11 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-import config.conf  # noqa: F401  在路由和模型导入前加载后端环境变量
-from routers import news, users, favorite, history
+from routers import news, users, favorite, history, rag
 from utils.exception_handlers import register_exception_handlers
 
-app = FastAPI()
+from services.rag_init import lifespan
+
+app = FastAPI(lifespan=lifespan)
 
 register_exception_handlers(app)  # 注册全局异常处理器
 
@@ -31,3 +31,4 @@ app.include_router(news.router)
 app.include_router(users.router)
 app.include_router(favorite.router)
 app.include_router(history.router)
+app.include_router(rag.router)

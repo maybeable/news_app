@@ -16,6 +16,16 @@
               <span></span>
             </div>
             <div v-else v-html="formatMessage(message.content)"></div>
+            <div v-if="message.sources?.length" class="sources">
+              <strong>参考新闻</strong>
+              <router-link
+                v-for="(source, sourceIndex) in message.sources"
+                :key="source.newsId"
+                :to="{ name: 'NewsDetail', params: { id: source.newsId } }"
+              >
+                [{{ sourceIndex + 1 }}] {{ source.title }}
+              </router-link>
+            </div>
           </div>
         </div>
       </div>
@@ -24,6 +34,7 @@
         <van-field
           v-model="userInput"
           rows="1"
+          :maxlength="500"
           autosize
           type="textarea"
           placeholder="请输入问题..."
@@ -46,14 +57,18 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, watch } from 'vue';
-import TabBar from '../components/TabBar.vue';
+import { ref, nextTick } from 'vue';
+import { useRouter } from 'vue-router';
+import axios from 'axios';
 import { showToast } from 'vant';
 import * as marked from 'marked';
 import DOMPurify from 'dompurify';
-import { aiChatConfig } from '../config/api';
+import TabBar from '../components/TabBar.vue';
+import { apiConfig } from '../config/api';
+import { useUserStore } from '../store/user';
 
-// 聊天消息
+const router = useRouter();
+const userStore = useUserStore();
 const messages = ref([
   { role: 'assistant', content: '你好！我是AI助手，有什么可以帮助你的吗？' }
 ]);
@@ -61,146 +76,67 @@ const userInput = ref('');
 const messagesContainer = ref(null);
 const isLoading = ref(false);
 
-// 从配置文件获取API设置
-const apiEndpoint = ref(aiChatConfig.apiEndpoint);
-const apiKey = ref(aiChatConfig.apiKey);
-const model = ref(aiChatConfig.model);
+const formatMessage = (content) => DOMPurify.sanitize(marked.parse(content));
 
-// 格式化消息内容（支持Markdown）
-const formatMessage = (content) => {
-  if (!content) return '';
-  // 使用marked解析Markdown，并用DOMPurify清理HTML
-  return DOMPurify.sanitize(marked.parse(content));
+const scrollToBottom = async () => {
+  await nextTick();
+  const container = messagesContainer.value;
+  if (container) container.scrollTop = container.scrollHeight;
 };
 
-// 发送消息
 const sendMessage = async () => {
-  if (!userInput.value.trim() || isLoading.value) return;
-  
-  // 检查API设置
-  if (!apiKey.value || apiKey.value === 'your-api-key-here') {
-    showToast('API Key未配置，请联系管理员');
+  const question = userInput.value.trim();
+  if (!question || isLoading.value) return;
+
+  const token = userStore.token;
+  if (!userStore.getLoginStatus || !token) {
+    showToast('请先登录后再提问');
+    router.push('/login');
     return;
   }
-  
-  // 添加用户消息
-  const userMessage = userInput.value.trim();
-  messages.value.push({ role: 'user', content: userMessage });
-  userInput.value = '';
-  
-  // 添加AI消息占位
-  messages.value.push({ role: 'assistant', content: '' });
-  
-  // 滚动到底部
-  await nextTick();
-  scrollToBottom();
-  
-  // 发送请求
+
   isLoading.value = true;
+  userInput.value = '';
+  messages.value.push(
+    { role: 'user', content: question },
+    { role: 'assistant', content: '' }
+  );
+  const reply = messages.value.at(-1);
+  scrollToBottom();
+
   try {
-    await fetchAIResponse(userMessage);
+    const { data } = await axios.post(
+      `${apiConfig.baseURL}/api/rag/AIchat`,
+      { question },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    if (data?.code !== 200 || typeof data.data?.answer !== 'string' || !data.data.answer.trim()) {
+      reply.content = (data?.code !== 200 && data?.message) || '暂时没有收到回答，请稍后重试。';
+      return;
+    }
+
+    reply.content = data.data.answer;
+    reply.sources = data.data.sources;
   } catch (error) {
-    console.error('Error fetching AI response:', error);
-    // 更新最后一条消息为错误信息
-    messages.value[messages.value.length - 1].content = `发生错误: ${error.message || '请检查网络连接和API设置'}`;
+    const { status, data } = error.response || {};
+    if (status === 401) {
+      reply.content = '登录已过期，请重新登录。';
+      if (userStore.token === token) {
+        userStore.logout();
+        showToast(reply.content);
+        router.push('/login');
+      }
+    } else if (status === 422) {
+      reply.content = '请输入 1 到 500 个字符的问题。';
+    } else {
+      reply.content = data?.message || '问答服务暂时不可用，请稍后重试。';
+    }
   } finally {
     isLoading.value = false;
-    await nextTick();
     scrollToBottom();
   }
 };
-
-// 获取AI响应（使用SSE）
-const fetchAIResponse = async (userMessage) => {
-  const allMessages = messages.value
-    .slice(0, -1) // 排除最后一个空的assistant消息
-    .map(msg => ({ role: msg.role, content: msg.content }));
-  
-  try {
-    const response = await fetch(apiEndpoint.value, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey.value}`,
-        'X-DashScope-SSE': 'enable' // 添加阿里云DashScope所需的SSE头
-      },
-      body: JSON.stringify({
-        model: model.value,
-        messages: allMessages,
-        stream: true
-      })
-    });
-    
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error?.message || `HTTP error! status: ${response.status}`);
-    }
-    
-    // 处理SSE流
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let aiResponse = '';
-  
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-    
-    for (const line of lines) {
-      if (line.startsWith('data: ')) {
-        const data = line.slice(6);
-        if (data === '[DONE]') continue;
-        
-        try {
-          const json = JSON.parse(data);
-          // 适配阿里云DashScope的返回格式
-          const content = json.choices?.[0]?.delta?.content || 
-                         json.output?.text || 
-                         json.choices?.[0]?.message?.content || '';
-          if (content) {
-            aiResponse += content;
-            // 更新最后一条消息
-            messages.value[messages.value.length - 1].content = aiResponse;
-            await nextTick();
-            scrollToBottom();
-          }
-        } catch (e) {
-          console.error('Error parsing SSE data:', e);
-        }
-      }
-    }
-  }
-  
-  // 如果没有收到任何内容
-  if (!aiResponse) {
-    messages.value[messages.value.length - 1].content = '抱歉，我无法生成回复。请检查API设置或稍后再试。';
-  }
-  } catch (error) {
-    console.error('Fetch error:', error);
-    throw error;
-  }
-};
-
-// 滚动到底部
-const scrollToBottom = () => {
-  if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
-  }
-};
-
-// 监听消息变化，自动滚动
-watch(messages, () => {
-  nextTick(scrollToBottom);
-}, { deep: true });
-
-// 组件挂载时滚动到底部
-onMounted(() => {
-  scrollToBottom();
-});
 </script>
 
 <style scoped>
@@ -253,6 +189,15 @@ onMounted(() => {
 .ai-message .message-content {
   background-color: #f2f2f2;
   color: #333;
+}
+
+.sources {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #ddd;
+  font-size: 14px;
 }
 
 .input-container {

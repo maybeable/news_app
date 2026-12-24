@@ -74,6 +74,10 @@ uv run --locked uvicorn main:app --reload
 
 后端启动后访问 http://localhost:8000/docs 查看接口。修改 `.env` 后重启服务。
 
+看到 `Application startup complete` 后即可访问文档和普通接口。每个进程在后台构建内存知识库，看到“AI 问答已就绪”后即可提问。使用 `--reload` 时，代码变更触发的重启会重新构建索引。
+
+已登录用户在构建期间调用 `POST /api/rag/AIchat` 会收到 503，稍后重试即可。如果提示初始化失败，请检查后端日志、数据库中已发布的新闻和本地模型，修复后重启后端。
+
 [config/conf.py](config/conf.py) 在路由导入前加载后端目录中的 `.env`，系统环境变量优先。RAG 从进程环境读取配置，独立运行时可[显式指定环境文件](../news_rag/README.md#独立运行时的配置)。
 
 ### 3. 启动前端
